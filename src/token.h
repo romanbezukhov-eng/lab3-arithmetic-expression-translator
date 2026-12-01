@@ -5,23 +5,62 @@
 #ifndef LAB3_ARITHMETIC_EXPRESSION_TRANSLATOR_TOKEN_H
 #define LAB3_ARITHMETIC_EXPRESSION_TRANSLATOR_TOKEN_H
 
+#include <string>
+
 // объявление нового класса TokenType
 enum class TokenType {
-    Number,
-    Variable,
-    Function,
-    UnaryOp,
-    BinaryOp,
-    LeftBracket,
-    RightBracket,
-    Comma,
+    NUMBER,
+    VARIABLE,
+    FUNCTION,
+    UNARYOP,
+    BINARYOP,
+    LEFTBRACKET,
+    RIGHTBRACKET,
+    COMMA,
+    CONSTANT,
 };
 
 struct Token {
     TokenType type;
-    double value; // для чисел
-    std::string data; // для остального
-    int priority;
+    double value = 0; // для чисел
+    std::string data = ""; // для остального
+    int priority = 0;
+
+    public:
+    Token();
+    Token(TokenType type_, double value_, const std::string& data_, int priority_) : type(type_), value(value_), data(data_), priority(priority_) {};
+
+    Token makeNumber(TokenType type_, double value_) {
+        type = type_;
+        value = value_;
+        return *this;
+    }
+    Token makeVariable(TokenType type_, const std::string& data_) {
+        type = type_;
+        data = data_;
+        return *this;
+    }
+    Token makeBracket(TokenType type_, const std::string& data_) {
+        type = type_;
+        data = data_;
+        return *this;
+    }
+    Token makeOperator(TokenType type_, const std::string& data_, int priority_) {
+        type = type_;
+        data = data_;
+        priority = priority_;
+        return *this;
+    }
+    Token makeConstant(TokenType type_, double value_) { // константа хоть и пишется текстом, но ей нужно значение числа
+        type = type_;
+        value = value_;
+        return *this;
+    }
+    Token makeFunction(TokenType type_, const std::string& data_) {
+        type = type_;
+        data = data_;
+        return *this;
+    }
 };
 
 #endif //LAB3_ARITHMETIC_EXPRESSION_TRANSLATOR_TOKEN_H
