@@ -17,7 +17,6 @@ enum class TokenType {
     LEFTBRACKET,
     RIGHTBRACKET,
     COMMA,
-    CONSTANT,
 };
 
 struct Token {
@@ -60,6 +59,10 @@ struct Token {
         type = type_;
         data = data_;
         return *this;
+    }
+
+    TokenType getTokenType() {
+        return type;
     }
 };
 
