@@ -60,6 +60,11 @@ struct Token {
         data = data_;
         return *this;
     }
+    Token makeSymbol(TokenType type_, const std::string& data_) {
+        type = type_;
+        data = data_;
+        return *this;
+    }
 
     TokenType getTokenType() {
         return type;
