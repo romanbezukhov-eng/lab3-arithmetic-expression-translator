@@ -6,6 +6,7 @@
 #define LAB3_ARITHMETIC_EXPRESSION_TRANSLATOR_TOKEN_H
 
 #include <string>
+#include <iostream>
 
 // объявление нового класса TokenType
 enum class TokenType {
@@ -68,6 +69,15 @@ struct Token {
 
     TokenType getTokenType() {
         return type;
+    }
+
+    friend std::ostream& operator<<(std::ostream& os, const Token& t) {
+        if (t.type == TokenType::NUMBER) {
+            os << t.value;
+        } else {
+            os << t.data;
+        }
+        return os;
     }
 };
 
