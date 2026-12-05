@@ -83,6 +83,14 @@ struct Token {
     int getPriority() {
         return priority;
     }
+
+    std::string getData() {
+        return data;
+    }
+
+    double getValue() {
+        return value;
+    }
 };
 
 #endif //LAB3_ARITHMETIC_EXPRESSION_TRANSLATOR_TOKEN_H
