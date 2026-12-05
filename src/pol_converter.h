@@ -4,6 +4,7 @@
 #include <iostream>
 #include <vector>
 #include "token.h"
+#include "lexer.h"
 #include "TStack.h"
 
 
@@ -20,7 +21,7 @@ struct polForm {
 
 class polConverter {
 
-   polForm toPolForm(std::vector<Token>& input) {};
+   polForm toPolForm(std::vector<Token>& input);
 
 };
 

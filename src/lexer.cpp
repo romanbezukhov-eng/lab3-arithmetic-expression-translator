@@ -63,7 +63,7 @@ std::vector<Token> Lexer::tokenize(const std::string& input) {
     char errorChar = '\0';
     curState state = curState::START;
 
-    for (int i = 0; i < input.length(); i++) {
+    for (size_t i = 0; i < input.length(); i++) {
         char c = input[i];
         switch (state) {
             case curState::START:
