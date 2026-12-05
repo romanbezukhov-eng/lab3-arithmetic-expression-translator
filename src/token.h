@@ -79,6 +79,10 @@ struct Token {
         }
         return os;
     }
+
+    int getPriority() {
+        return priority;
+    }
 };
 
 #endif //LAB3_ARITHMETIC_EXPRESSION_TRANSLATOR_TOKEN_H
