@@ -21,6 +21,14 @@ struct polForm {
     void push_back(const Token& t) {
         tokens.push_back(t);
     }
+
+    size_t size() const {
+        return tokens.size();
+    }
+
+    Token operator [] (size_t i) const {
+        return tokens[i];
+    }
 };
 
 class polConverter {
