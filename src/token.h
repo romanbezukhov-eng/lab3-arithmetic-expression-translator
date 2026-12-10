@@ -27,70 +27,25 @@ struct Token {
     int priority = 0;
 
     public:
-    Token();
+    Token() {};
     Token(TokenType type_, double value_, const std::string& data_, int priority_) : type(type_), value(value_), data(data_), priority(priority_) {};
 
-    Token makeNumber(TokenType type_, double value_) {
-        type = type_;
-        value = value_;
-        return *this;
-    }
-    Token makeVariable(TokenType type_, const std::string& data_) {
-        type = type_;
-        data = data_;
-        return *this;
-    }
-    Token makeBracket(TokenType type_, const std::string& data_) {
-        type = type_;
-        data = data_;
-        return *this;
-    }
-    Token makeOperator(TokenType type_, const std::string& data_, int priority_) {
-        type = type_;
-        data = data_;
-        priority = priority_;
-        return *this;
-    }
-    Token makeConstant(TokenType type_, double value_) { // константа хоть и пишется текстом, но ей нужно значение числа
-        type = type_;
-        value = value_;
-        return *this;
-    }
-    Token makeFunction(TokenType type_, const std::string& data_) {
-        type = type_;
-        data = data_;
-        return *this;
-    }
-    Token makeSymbol(TokenType type_, const std::string& data_) {
-        type = type_;
-        data = data_;
-        return *this;
-    }
+    Token makeNumber(TokenType type_, double value_);
+    Token makeVariable(TokenType type_, const std::string& data_);
+    Token makeBracket(TokenType type_, const std::string& data_);
+    Token makeOperator(TokenType type_, const std::string& data_, int priority_);
+    Token makeConstant(TokenType type_, double value_);
+    Token makeFunction(TokenType type_, const std::string& data_);
+    Token makeSymbol(TokenType type_, const std::string& data_);
 
-    TokenType getTokenType() {
-        return type;
-    }
+    TokenType getTokenType();
 
-    friend std::ostream& operator<<(std::ostream& os, const Token& t) {
-        if (t.type == TokenType::NUMBER) {
-            os << t.value;
-        } else {
-            os << t.data;
-        }
-        return os;
-    }
+    friend std::ostream& operator<<(std::ostream& os, const Token& t);
 
-    int getPriority() {
-        return priority;
-    }
+    int getPriority();
+    std::string getData();
+    double getValue();
 
-    std::string getData() {
-        return data;
-    }
-
-    double getValue() {
-        return value;
-    }
 };
 
 #endif //LAB3_ARITHMETIC_EXPRESSION_TRANSLATOR_TOKEN_H
