@@ -97,10 +97,14 @@ std::vector<Token> Lexer::tokenize(const std::string& input) {
                     pushComma(tokens);
                     state = curState::START;
                 }
-                else if (c == '-' && (tokens.empty() || (!tokens.empty() && (tokens.back().getTokenType() == TokenType::LEFTBRACKET || tokens.back().getTokenType() == TokenType::BINARYOP)))) {
+                else if (c == '-' && (tokens.empty() ||
+                        tokens.back().getTokenType() == TokenType::LEFTBRACKET ||
+                        tokens.back().getTokenType() == TokenType::BINARYOP ||
+                        tokens.back().getTokenType() == TokenType::ASSIGN ||
+                        tokens.back().getTokenType() == TokenType::COMMA)) {
                     pushOperator(tokens, TokenType::UNARYOP, c, 2);
                     state = curState::START;
-                }
+         }
                 else if (c == '=') {
                     pushAssign(tokens);
                     state = curState::START;
@@ -187,6 +191,7 @@ std::vector<Token> Lexer::tokenize(const std::string& input) {
             case curState::FRAC_START:
                 if (c >= '0' && c <= '9') {
                     state = curState::FRAC;
+                    tmpString += c;
                 }
                 else {
                     state = curState::ERROR;
@@ -195,8 +200,23 @@ std::vector<Token> Lexer::tokenize(const std::string& input) {
                 }
                 break;
             case curState::FRAC:
-                if (c == ' ' || c == '+' || c == '-' || c == '*' || c == '/' || c == '^') {
+                if (c == ' ') {
                     pushNumber(tokens, tmpString);
+                    state = curState::START;
+                }
+                else if (c == '+' || c == '-') {
+                    pushNumber(tokens, tmpString);
+                    pushOperator(tokens, TokenType::BINARYOP, c, 4);
+                    state = curState::START;
+                }
+                else if (c == '*' || c == '/') {
+                    pushNumber(tokens, tmpString);
+                    pushOperator(tokens, TokenType::BINARYOP, c, 3);
+                    state = curState::START;
+                }
+                else if (c == '^') {
+                    pushNumber(tokens, tmpString);
+                    pushOperator(tokens, TokenType::BINARYOP, c, 1);
                     state = curState::START;
                 }
                 else if (c >= '0' && c <= '9') {
