@@ -343,12 +343,28 @@ TEST(Lexer, throws_when_fraction_is_malformed)
   EXPECT_THROW(lex("3.4.5"), std::invalid_argument);  // две точки в числе
 }
 
-TEST(Lexer, throws_when_letters_and_digits_are_mixed)
+TEST(Lexer, throws_when_number_is_followed_by_letters)
 {
   EXPECT_THROW(lex("2a"), std::invalid_argument);
   EXPECT_THROW(lex("1.5a"), std::invalid_argument);
-  EXPECT_THROW(lex("a1"), std::invalid_argument);
-  EXPECT_THROW(lex("x2+1"), std::invalid_argument);
+  EXPECT_THROW(lex("3ab+1"), std::invalid_argument);
+}
+
+TEST(Lexer, digits_are_allowed_inside_variable_names)
+{
+  std::vector<Token> t = lex("a1");
+  ASSERT_EQ(1u, t.size());
+  EXPECT_EQ(TokenType::VARIABLE, t[0].getTokenType()); EXPECT_EQ("a1", t[0].getData());
+
+  t = lex("x2+1");
+  ASSERT_EQ(3u, t.size());
+  EXPECT_EQ(TokenType::VARIABLE, t[0].getTokenType()); EXPECT_EQ("x2", t[0].getData());
+  EXPECT_EQ(TokenType::BINARYOP, t[1].getTokenType()); EXPECT_EQ("+", t[1].getData());
+  EXPECT_EQ(TokenType::NUMBER,   t[2].getTokenType()); EXPECT_DOUBLE_EQ(1, t[2].getValue());
+
+  t = lex("log23");
+  ASSERT_EQ(1u, t.size());
+  EXPECT_EQ(TokenType::VARIABLE, t[0].getTokenType()); EXPECT_EQ("log23", t[0].getData());
 }
 
 TEST(Lexer, throws_on_unknown_symbols)
@@ -438,6 +454,11 @@ TEST(SyntaxChecker, accepts_function_calls)
   EXPECT_NO_THROW(check("pow(exp(1),log(2))"));
   EXPECT_NO_THROW(check("pow(2,pow(2,3))"));
   EXPECT_NO_THROW(check("2*exp(1)+pow(2,3)/4"));
+  EXPECT_NO_THROW(check("log2(8)"));
+  EXPECT_NO_THROW(check("sin(0)"));
+  EXPECT_NO_THROW(check("cos(0)+tan(1)"));
+  EXPECT_NO_THROW(check("sqrt(4)"));
+  EXPECT_NO_THROW(check("abs(-3)"));
 }
 
 TEST(SyntaxChecker, accepts_assignment)
@@ -516,7 +537,7 @@ TEST(SyntaxChecker, throws_on_empty_brackets)
 TEST(SyntaxChecker, throws_on_unknown_function)
 {
   EXPECT_THROW(check("jhdf(2)"), std::invalid_argument);
-  EXPECT_THROW(check("sin(1)"), std::invalid_argument);
+  EXPECT_THROW(check("foo(1)"), std::invalid_argument);
   EXPECT_THROW(check("a(1)"), std::invalid_argument);
   EXPECT_THROW(check("Exp(1)"), std::invalid_argument);
 }
@@ -531,6 +552,8 @@ TEST(SyntaxChecker, throws_on_wrong_number_of_function_arguments)
   EXPECT_THROW(check("pow(2)"), std::invalid_argument);
   EXPECT_THROW(check("pow(1+1)"), std::invalid_argument);
   EXPECT_THROW(check("pow(2,)"), std::invalid_argument);
+  EXPECT_THROW(check("sin(1,2)"), std::invalid_argument);
+  EXPECT_THROW(check("log2()"), std::invalid_argument);
 }
 
 TEST(SyntaxChecker, throws_on_comma_outside_function)

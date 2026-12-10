@@ -179,11 +179,11 @@ TEST(PolCalculator, throws_on_unknown_function_operator_or_token)
 {
   Token one(TokenType::NUMBER, 1, "", 0);
   Token two(TokenType::NUMBER, 2, "", 0);
-  Token sinFunc(TokenType::FUNCTION, 0, "sin", 0);
+  Token fooFunc(TokenType::FUNCTION, 0, "foo", 0);
   Token percent(TokenType::BINARYOP, 0, "%", 3);
   Token leftBracket(TokenType::LEFTBRACKET, 0, "(", 0);
 
-  EXPECT_THROW(calcPol(polForm{{one, sinFunc}}), std::runtime_error);
+  EXPECT_THROW(calcPol(polForm{{one, fooFunc}}), std::runtime_error);
   EXPECT_THROW(calcPol(polForm{{one, two, percent}}), std::invalid_argument);
   EXPECT_THROW(calcPol(polForm{{leftBracket}}), std::runtime_error);
 }
