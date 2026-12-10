@@ -116,6 +116,14 @@ void SyntaxChecker::syntaxCheck(const std::vector<Token>& input) {
                 state = synState::EXPECT_OPERAND;
                 break;
             }
+            case TokenType::ASSIGN: {
+                Token first = input[0];
+                if (i != 1 || first.getTokenType() != TokenType::VARIABLE) {
+                    throw std::invalid_argument("Присваивание возможно только вида: переменная = выражение");
+                }
+                state = synState::EXPECT_OPERAND;   // справа от = ждём выражение
+                break;
+            }
             default:
                 throw std::invalid_argument("Неизвестный токен");
             }

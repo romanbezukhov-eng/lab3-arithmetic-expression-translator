@@ -77,6 +77,9 @@ polForm PolConverter::toPolForm(const std::vector<Token>& input) {
                 }
                 break;
             }
+            
+            case TokenType::ASSIGN:
+                throw std::invalid_argument("Присваивание внутри выражения");
         }
     }
 

@@ -47,9 +47,16 @@ namespace {
         tokens.push_back(t);
         tmpString.clear();
     }
+
     void pushComma(std::vector<Token>& tokens) {
         Token t{};
         t.makeSymbol(TokenType::COMMA, ",");
+        tokens.push_back(t);
+    }
+
+    void pushAssign(std::vector<Token>& tokens) {
+        Token t{};
+        t.makeSymbol(TokenType::ASSIGN, "=");
         tokens.push_back(t);
     }
 
@@ -92,6 +99,10 @@ std::vector<Token> Lexer::tokenize(const std::string& input) {
                 }
                 else if (c == '-' && (tokens.empty() || (!tokens.empty() && (tokens.back().getTokenType() == TokenType::LEFTBRACKET || tokens.back().getTokenType() == TokenType::BINARYOP)))) {
                     pushOperator(tokens, TokenType::UNARYOP, c, 2);
+                    state = curState::START;
+                }
+                else if (c == '=') {
+                    pushAssign(tokens);
                     state = curState::START;
                 }
                 else if (c == '(') {
@@ -157,6 +168,11 @@ std::vector<Token> Lexer::tokenize(const std::string& input) {
                     pushOperator(tokens, TokenType::BINARYOP, c, 1);
                     state = curState::START;
                 }
+                else if (c == '=') {
+                    pushNumber(tokens, tmpString);
+                    pushAssign(tokens);
+                    state = curState::START;
+                }
                 else if (c == '(' || c == ')') {
                     pushNumber(tokens, tmpString);
                     pushBracket(tokens, c);
@@ -197,6 +213,11 @@ std::vector<Token> Lexer::tokenize(const std::string& input) {
                     pushComma(tokens);
                     state = curState::START;
                 }
+                else if (c == '=') {
+                    pushNumber(tokens, tmpString);
+                    pushAssign(tokens);
+                    state = curState::START;
+                }
                 else if (std::isalpha(static_cast<unsigned char>(c))) {
                     state = curState::ERROR;
                     SET_ERROR(i, c);
@@ -215,7 +236,7 @@ std::vector<Token> Lexer::tokenize(const std::string& input) {
                 break;
             case curState::IDENT:
                 if (c == ' ') {
-                    pushNumber(tokens, tmpString);
+                    pushName(tokens, tmpString, false);
                     state = curState::START;
                 }
                 else if (std::isalpha(static_cast<unsigned char>(c))) {
@@ -224,6 +245,11 @@ std::vector<Token> Lexer::tokenize(const std::string& input) {
                 else if (c == ',') {
                     pushName(tokens, tmpString, false);
                     pushComma(tokens);
+                    state = curState::START;
+                }
+                else if (c == '=') {
+                    pushName(tokens, tmpString, false);
+                    pushAssign(tokens);
                     state = curState::START;
                 }
                 else if (c == '(') {

@@ -18,6 +18,7 @@ enum class TokenType {
     LEFTBRACKET,
     RIGHTBRACKET,
     COMMA,
+    ASSIGN,
 };
 
 struct Token {

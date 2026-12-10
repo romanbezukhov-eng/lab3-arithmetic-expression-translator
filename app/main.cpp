@@ -1,6 +1,7 @@
 #include <iostream>
 #include <map>
 #include <string>
+#include <optional>
 #include "../src/translator.h"
 
 int main() {
@@ -22,11 +23,10 @@ int main() {
         }
 
         try {
-            double result = translator.translate(line, variables);
-            std::cout << result << "\n";
+            translator.translate(line, variables);
         }
         catch (const std::exception& e) {
-            std::cout << "Ошибка: " << e.what() << "\n";
+            std::cout << "  ОШИБКА: " << e.what() << "\n";
         }
     }
 

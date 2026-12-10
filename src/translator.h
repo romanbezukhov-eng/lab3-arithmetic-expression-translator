@@ -2,6 +2,7 @@
 #define LAB3_ARITHMETIC_EXPRESSION_TRANSLATOR_TRANSLATOR_H
 #include <string>
 #include <map>
+#include <optional>
 #include "token.h"
 #include "lexer.h"
 #include "pol_converter.h"
@@ -11,7 +12,8 @@
 class Translator {
     public:
 
-    double translate(const std::string& inputLine, std::map<std::string, double>& variables);
+    // возвращает значение выражения, а для присваивания — пустой optional
+    std::optional<double> translate(const std::string& inputLine, std::map<std::string, double>& variables);
 
 };
 
