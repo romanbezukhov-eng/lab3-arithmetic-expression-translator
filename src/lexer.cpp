@@ -81,7 +81,7 @@ std::vector<Token> Lexer::tokenize(const std::string& input) {
                 }
                 else if (c == ',') {
                     bool afterArgument = !tokens.empty() &&
-                        (tokens.back().getTokenType() == TokenType::RIGHTBRACKET || tokens.back().getTokenType() == TokenType::NUMBER |tokens.back().getTokenType() == TokenType::VARIABLE);
+                        (tokens.back().getTokenType() == TokenType::RIGHTBRACKET || tokens.back().getTokenType() == TokenType::NUMBER || tokens.back().getTokenType() == TokenType::VARIABLE);
                     if (!afterArgument) {
                         state = curState::ERROR;
                         SET_ERROR(i, c);
