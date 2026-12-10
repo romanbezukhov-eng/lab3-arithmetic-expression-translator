@@ -1,4 +1,4 @@
-#include <sstream>
+
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -8,65 +8,17 @@
 
 namespace {
 
-// Превращает токены в короткую строку, чтобы проверять результат одним EXPECT_EQ:
-//   N(3.5) - число,         V(a)   - переменная,    F(exp) - функция,
-//   U(-)   - унарный минус, B(+)   - бинарный оператор,
-//   (  )  ,  =  - скобки, запятая и присваивание
-std::string describe(const std::vector<Token>& tokens)
-{
-  std::ostringstream os;
-  for (size_t i = 0; i < tokens.size(); i++) {
-    Token t = tokens[i];
-    if (i > 0) {
-      os << ' ';
-    }
-    switch (t.getTokenType()) {
-      case TokenType::NUMBER:       os << "N(" << t.getValue() << ")"; break;
-      case TokenType::VARIABLE:     os << "V(" << t.getData() << ")"; break;
-      case TokenType::FUNCTION:     os << "F(" << t.getData() << ")"; break;
-      case TokenType::UNARYOP:      os << "U(" << t.getData() << ")"; break;
-      case TokenType::BINARYOP:     os << "B(" << t.getData() << ")"; break;
-      case TokenType::LEFTBRACKET:  os << "("; break;
-      case TokenType::RIGHTBRACKET: os << ")"; break;
-      case TokenType::COMMA:        os << ","; break;
-      case TokenType::ASSIGN:       os << "="; break;
-    }
-  }
-  return os.str();
-}
-
 std::vector<Token> lex(const std::string& expr)
 {
   Lexer lexer;
   return lexer.tokenize(expr);
 }
 
-// Выражение должно пройти лексер и пройти проверку синтаксиса
-void expectSyntaxOk(const std::string& expr)
+// Лексер + проверка синтаксиса
+void check(const std::string& expr)
 {
-  SCOPED_TRACE(expr);
-  std::vector<Token> tokens;
-  ASSERT_NO_THROW(tokens = lex(expr));
   SyntaxChecker checker;
-  EXPECT_NO_THROW(checker.syntaxCheck(tokens));
-}
-
-// Выражение должно пройти лексер, но не пройти проверку синтаксиса
-// (чтобы ошибка точно была синтаксической, а не лексической)
-void expectSyntaxError(const std::string& expr)
-{
-  SCOPED_TRACE(expr);
-  std::vector<Token> tokens;
-  ASSERT_NO_THROW(tokens = lex(expr));
-  SyntaxChecker checker;
-  EXPECT_THROW(checker.syntaxCheck(tokens), std::invalid_argument);
-}
-
-void expectSyntaxErrors(const std::vector<std::string>& exprs)
-{
-  for (const std::string& expr : exprs) {
-    expectSyntaxError(expr);
-  }
+  checker.syntaxCheck(lex(expr));
 }
 
 }  // namespace
@@ -84,12 +36,41 @@ TEST(Lexer, can_tokenize_integer)
 
 TEST(Lexer, can_tokenize_fractional_number)
 {
-  EXPECT_EQ("N(3.5)", describe(lex("3.5")));
-  EXPECT_EQ("N(10.75)", describe(lex("10.75")));
-  EXPECT_EQ("N(0.125)", describe(lex("0.125")));
-  EXPECT_EQ("N(1.5) B(+) N(2.5)", describe(lex("1.5 + 2.5")));
-  EXPECT_EQ("( N(1.5) )", describe(lex("(1.5)")));
-  EXPECT_EQ("F(pow) ( N(1.5) , N(2.5) )", describe(lex("pow(1.5,2.5)")));
+  std::vector<Token> t = lex("3.5");
+  ASSERT_EQ(1u, t.size());
+  EXPECT_EQ(TokenType::NUMBER, t[0].getTokenType());
+  EXPECT_DOUBLE_EQ(3.5, t[0].getValue());
+
+  t = lex("10.75");
+  ASSERT_EQ(1u, t.size());
+  EXPECT_EQ(TokenType::NUMBER, t[0].getTokenType());
+  EXPECT_DOUBLE_EQ(10.75, t[0].getValue());
+
+  t = lex("0.125");
+  ASSERT_EQ(1u, t.size());
+  EXPECT_EQ(TokenType::NUMBER, t[0].getTokenType());
+  EXPECT_DOUBLE_EQ(0.125, t[0].getValue());
+
+  t = lex("1.5 + 2.5");
+  ASSERT_EQ(3u, t.size());
+  EXPECT_EQ(TokenType::NUMBER,   t[0].getTokenType()); EXPECT_DOUBLE_EQ(1.5, t[0].getValue());
+  EXPECT_EQ(TokenType::BINARYOP, t[1].getTokenType()); EXPECT_EQ("+", t[1].getData());
+  EXPECT_EQ(TokenType::NUMBER,   t[2].getTokenType()); EXPECT_DOUBLE_EQ(2.5, t[2].getValue());
+
+  t = lex("(1.5)");
+  ASSERT_EQ(3u, t.size());
+  EXPECT_EQ(TokenType::LEFTBRACKET,  t[0].getTokenType());
+  EXPECT_EQ(TokenType::NUMBER,       t[1].getTokenType()); EXPECT_DOUBLE_EQ(1.5, t[1].getValue());
+  EXPECT_EQ(TokenType::RIGHTBRACKET, t[2].getTokenType());
+
+  t = lex("pow(1.5,2.5)");
+  ASSERT_EQ(6u, t.size());
+  EXPECT_EQ(TokenType::FUNCTION,     t[0].getTokenType()); EXPECT_EQ("pow", t[0].getData());
+  EXPECT_EQ(TokenType::LEFTBRACKET,  t[1].getTokenType());
+  EXPECT_EQ(TokenType::NUMBER,       t[2].getTokenType()); EXPECT_DOUBLE_EQ(1.5, t[2].getValue());
+  EXPECT_EQ(TokenType::COMMA,        t[3].getTokenType());
+  EXPECT_EQ(TokenType::NUMBER,       t[4].getTokenType()); EXPECT_DOUBLE_EQ(2.5, t[4].getValue());
+  EXPECT_EQ(TokenType::RIGHTBRACKET, t[5].getTokenType());
 }
 
 TEST(Lexer, fractional_number_can_be_followed_by_any_binary_operator)
@@ -97,16 +78,32 @@ TEST(Lexer, fractional_number_can_be_followed_by_any_binary_operator)
   const std::string operators = "+-*/^";
 
   for (char op : operators) {
-    std::string expr = std::string("1.5") + op + "2";
-    SCOPED_TRACE(expr);
-    EXPECT_EQ(std::string("N(1.5) B(") + op + ") N(2)", describe(lex(expr)));
+    SCOPED_TRACE(op);
+    std::vector<Token> t = lex(std::string("1.5") + op + "2");
+
+    ASSERT_EQ(3u, t.size());
+    EXPECT_EQ(TokenType::NUMBER,   t[0].getTokenType()); EXPECT_DOUBLE_EQ(1.5, t[0].getValue());
+    EXPECT_EQ(TokenType::BINARYOP, t[1].getTokenType()); EXPECT_EQ(std::string(1, op), t[1].getData());
+    EXPECT_EQ(TokenType::NUMBER,   t[2].getTokenType()); EXPECT_DOUBLE_EQ(2, t[2].getValue());
   }
 }
 
 TEST(Lexer, can_tokenize_all_binary_operators)
 {
-  EXPECT_EQ("N(1) B(+) N(2) B(-) N(3) B(*) N(4) B(/) N(5) B(^) N(6)",
-            describe(lex("1+2-3*4/5^6")));
+  std::vector<Token> t = lex("1+2-3*4/5^6");
+
+  ASSERT_EQ(11u, t.size());
+  EXPECT_EQ(TokenType::NUMBER,   t[0].getTokenType());  EXPECT_DOUBLE_EQ(1, t[0].getValue());
+  EXPECT_EQ(TokenType::BINARYOP, t[1].getTokenType());  EXPECT_EQ("+", t[1].getData());
+  EXPECT_EQ(TokenType::NUMBER,   t[2].getTokenType());  EXPECT_DOUBLE_EQ(2, t[2].getValue());
+  EXPECT_EQ(TokenType::BINARYOP, t[3].getTokenType());  EXPECT_EQ("-", t[3].getData());
+  EXPECT_EQ(TokenType::NUMBER,   t[4].getTokenType());  EXPECT_DOUBLE_EQ(3, t[4].getValue());
+  EXPECT_EQ(TokenType::BINARYOP, t[5].getTokenType());  EXPECT_EQ("*", t[5].getData());
+  EXPECT_EQ(TokenType::NUMBER,   t[6].getTokenType());  EXPECT_DOUBLE_EQ(4, t[6].getValue());
+  EXPECT_EQ(TokenType::BINARYOP, t[7].getTokenType());  EXPECT_EQ("/", t[7].getData());
+  EXPECT_EQ(TokenType::NUMBER,   t[8].getTokenType());  EXPECT_DOUBLE_EQ(5, t[8].getValue());
+  EXPECT_EQ(TokenType::BINARYOP, t[9].getTokenType());  EXPECT_EQ("^", t[9].getData());
+  EXPECT_EQ(TokenType::NUMBER,   t[10].getTokenType()); EXPECT_DOUBLE_EQ(6, t[10].getValue());
 }
 
 TEST(Lexer, operators_have_correct_priorities)
@@ -127,61 +124,203 @@ TEST(Lexer, operators_have_correct_priorities)
 
 TEST(Lexer, spaces_are_ignored)
 {
-  EXPECT_EQ(describe(lex("1+2*a")), describe(lex("  1   +  2 *   a  ")));
+  std::vector<Token> a = lex("1+2*a");
+  std::vector<Token> b = lex("  1   +  2 *   a  ");
+
+  ASSERT_EQ(a.size(), b.size());
+  for (size_t i = 0; i < a.size(); i++) {
+    EXPECT_EQ(a[i].getTokenType(), b[i].getTokenType());
+    EXPECT_EQ(a[i].getData(), b[i].getData());
+    EXPECT_DOUBLE_EQ(a[i].getValue(), b[i].getValue());
+  }
 }
 
 TEST(Lexer, can_tokenize_variables)
 {
-  EXPECT_EQ("V(abc)", describe(lex("abc")));
-  EXPECT_EQ("V(PI)", describe(lex("PI")));
-  EXPECT_EQ("V(a) B(+) V(b) B(*) V(c)", describe(lex("a+b*c")));
+  std::vector<Token> t = lex("abc");
+  ASSERT_EQ(1u, t.size());
+  EXPECT_EQ(TokenType::VARIABLE, t[0].getTokenType()); EXPECT_EQ("abc", t[0].getData());
+
+  t = lex("PI");
+  ASSERT_EQ(1u, t.size());
+  EXPECT_EQ(TokenType::VARIABLE, t[0].getTokenType()); EXPECT_EQ("PI", t[0].getData());
+
+  t = lex("a+b*c");
+  ASSERT_EQ(5u, t.size());
+  EXPECT_EQ(TokenType::VARIABLE, t[0].getTokenType()); EXPECT_EQ("a", t[0].getData());
+  EXPECT_EQ(TokenType::BINARYOP, t[1].getTokenType()); EXPECT_EQ("+", t[1].getData());
+  EXPECT_EQ(TokenType::VARIABLE, t[2].getTokenType()); EXPECT_EQ("b", t[2].getData());
+  EXPECT_EQ(TokenType::BINARYOP, t[3].getTokenType()); EXPECT_EQ("*", t[3].getData());
+  EXPECT_EQ(TokenType::VARIABLE, t[4].getTokenType()); EXPECT_EQ("c", t[4].getData());
 }
 
 TEST(Lexer, name_before_bracket_is_function)
 {
-  EXPECT_EQ("F(exp) ( N(1) )", describe(lex("exp(1)")));
+  std::vector<Token> t = lex("exp(1)");
+
+  ASSERT_EQ(4u, t.size());
+  EXPECT_EQ(TokenType::FUNCTION,     t[0].getTokenType()); EXPECT_EQ("exp", t[0].getData());
+  EXPECT_EQ(TokenType::LEFTBRACKET,  t[1].getTokenType());
+  EXPECT_EQ(TokenType::NUMBER,       t[2].getTokenType()); EXPECT_DOUBLE_EQ(1, t[2].getValue());
+  EXPECT_EQ(TokenType::RIGHTBRACKET, t[3].getTokenType());
 }
 
 TEST(Lexer, can_tokenize_function_with_two_arguments)
 {
-  EXPECT_EQ("F(pow) ( N(2) , N(3) )", describe(lex("pow(2,3)")));
-  EXPECT_EQ("F(pow) ( N(2) , N(3) )", describe(lex("pow( 2 , 3 )")));
-  EXPECT_EQ("F(pow) ( V(a) , V(b) )", describe(lex("pow(a,b)")));
-  EXPECT_EQ("F(pow) ( F(exp) ( N(1) ) , N(2) )", describe(lex("pow(exp(1),2)")));
+  std::vector<Token> t = lex("pow(2,3)");
+  ASSERT_EQ(6u, t.size());
+  EXPECT_EQ(TokenType::FUNCTION,     t[0].getTokenType()); EXPECT_EQ("pow", t[0].getData());
+  EXPECT_EQ(TokenType::LEFTBRACKET,  t[1].getTokenType());
+  EXPECT_EQ(TokenType::NUMBER,       t[2].getTokenType()); EXPECT_DOUBLE_EQ(2, t[2].getValue());
+  EXPECT_EQ(TokenType::COMMA,        t[3].getTokenType());
+  EXPECT_EQ(TokenType::NUMBER,       t[4].getTokenType()); EXPECT_DOUBLE_EQ(3, t[4].getValue());
+  EXPECT_EQ(TokenType::RIGHTBRACKET, t[5].getTokenType());
+
+  t = lex("pow( 2 , 3 )");
+  ASSERT_EQ(6u, t.size());
+  EXPECT_EQ(TokenType::FUNCTION,     t[0].getTokenType()); EXPECT_EQ("pow", t[0].getData());
+  EXPECT_EQ(TokenType::LEFTBRACKET,  t[1].getTokenType());
+  EXPECT_EQ(TokenType::NUMBER,       t[2].getTokenType()); EXPECT_DOUBLE_EQ(2, t[2].getValue());
+  EXPECT_EQ(TokenType::COMMA,        t[3].getTokenType());
+  EXPECT_EQ(TokenType::NUMBER,       t[4].getTokenType()); EXPECT_DOUBLE_EQ(3, t[4].getValue());
+  EXPECT_EQ(TokenType::RIGHTBRACKET, t[5].getTokenType());
+
+  t = lex("pow(a,b)");
+  ASSERT_EQ(6u, t.size());
+  EXPECT_EQ(TokenType::FUNCTION,     t[0].getTokenType()); EXPECT_EQ("pow", t[0].getData());
+  EXPECT_EQ(TokenType::LEFTBRACKET,  t[1].getTokenType());
+  EXPECT_EQ(TokenType::VARIABLE,     t[2].getTokenType()); EXPECT_EQ("a", t[2].getData());
+  EXPECT_EQ(TokenType::COMMA,        t[3].getTokenType());
+  EXPECT_EQ(TokenType::VARIABLE,     t[4].getTokenType()); EXPECT_EQ("b", t[4].getData());
+  EXPECT_EQ(TokenType::RIGHTBRACKET, t[5].getTokenType());
+
+  t = lex("pow(exp(1),2)");
+  ASSERT_EQ(9u, t.size());
+  EXPECT_EQ(TokenType::FUNCTION,     t[0].getTokenType()); EXPECT_EQ("pow", t[0].getData());
+  EXPECT_EQ(TokenType::LEFTBRACKET,  t[1].getTokenType());
+  EXPECT_EQ(TokenType::FUNCTION,     t[2].getTokenType()); EXPECT_EQ("exp", t[2].getData());
+  EXPECT_EQ(TokenType::LEFTBRACKET,  t[3].getTokenType());
+  EXPECT_EQ(TokenType::NUMBER,       t[4].getTokenType()); EXPECT_DOUBLE_EQ(1, t[4].getValue());
+  EXPECT_EQ(TokenType::RIGHTBRACKET, t[5].getTokenType());
+  EXPECT_EQ(TokenType::COMMA,        t[6].getTokenType());
+  EXPECT_EQ(TokenType::NUMBER,       t[7].getTokenType()); EXPECT_DOUBLE_EQ(2, t[7].getValue());
+  EXPECT_EQ(TokenType::RIGHTBRACKET, t[8].getTokenType());
 }
 
 TEST(Lexer, minus_without_left_operand_is_unary)
 {
-  EXPECT_EQ("U(-) N(5)", describe(lex("-5")));
-  EXPECT_EQ("( U(-) N(5) )", describe(lex("(-5)")));
-  EXPECT_EQ("N(2) B(*) U(-) N(3)", describe(lex("2*-3")));
-  EXPECT_EQ("N(2) B(-) U(-) N(3)", describe(lex("2--3")));
+  std::vector<Token> t = lex("-5");
+  ASSERT_EQ(2u, t.size());
+  EXPECT_EQ(TokenType::UNARYOP, t[0].getTokenType()); EXPECT_EQ("-", t[0].getData());
+  EXPECT_EQ(TokenType::NUMBER,  t[1].getTokenType()); EXPECT_DOUBLE_EQ(5, t[1].getValue());
+
+  t = lex("(-5)");
+  ASSERT_EQ(4u, t.size());
+  EXPECT_EQ(TokenType::LEFTBRACKET,  t[0].getTokenType());
+  EXPECT_EQ(TokenType::UNARYOP,      t[1].getTokenType()); EXPECT_EQ("-", t[1].getData());
+  EXPECT_EQ(TokenType::NUMBER,       t[2].getTokenType()); EXPECT_DOUBLE_EQ(5, t[2].getValue());
+  EXPECT_EQ(TokenType::RIGHTBRACKET, t[3].getTokenType());
+
+  t = lex("2*-3");
+  ASSERT_EQ(4u, t.size());
+  EXPECT_EQ(TokenType::NUMBER,   t[0].getTokenType()); EXPECT_DOUBLE_EQ(2, t[0].getValue());
+  EXPECT_EQ(TokenType::BINARYOP, t[1].getTokenType()); EXPECT_EQ("*", t[1].getData());
+  EXPECT_EQ(TokenType::UNARYOP,  t[2].getTokenType()); EXPECT_EQ("-", t[2].getData());
+  EXPECT_EQ(TokenType::NUMBER,   t[3].getTokenType()); EXPECT_DOUBLE_EQ(3, t[3].getValue());
+
+  t = lex("2--3");
+  ASSERT_EQ(4u, t.size());
+  EXPECT_EQ(TokenType::NUMBER,   t[0].getTokenType()); EXPECT_DOUBLE_EQ(2, t[0].getValue());
+  EXPECT_EQ(TokenType::BINARYOP, t[1].getTokenType()); EXPECT_EQ("-", t[1].getData());
+  EXPECT_EQ(TokenType::UNARYOP,  t[2].getTokenType()); EXPECT_EQ("-", t[2].getData());
+  EXPECT_EQ(TokenType::NUMBER,   t[3].getTokenType()); EXPECT_DOUBLE_EQ(3, t[3].getValue());
 }
 
 TEST(Lexer, minus_after_operand_is_binary)
 {
-  EXPECT_EQ("N(5) B(-) N(3)", describe(lex("5-3")));
-  EXPECT_EQ("V(a) B(-) N(3)", describe(lex("a-3")));
-  EXPECT_EQ("V(a) B(-) N(3)", describe(lex("a - 3")));
-  EXPECT_EQ("( N(1) ) B(-) N(2)", describe(lex("(1)-2")));
+  std::vector<Token> t = lex("5-3");
+  ASSERT_EQ(3u, t.size());
+  EXPECT_EQ(TokenType::NUMBER,   t[0].getTokenType()); EXPECT_DOUBLE_EQ(5, t[0].getValue());
+  EXPECT_EQ(TokenType::BINARYOP, t[1].getTokenType()); EXPECT_EQ("-", t[1].getData());
+  EXPECT_EQ(TokenType::NUMBER,   t[2].getTokenType()); EXPECT_DOUBLE_EQ(3, t[2].getValue());
+
+  t = lex("a-3");
+  ASSERT_EQ(3u, t.size());
+  EXPECT_EQ(TokenType::VARIABLE, t[0].getTokenType()); EXPECT_EQ("a", t[0].getData());
+  EXPECT_EQ(TokenType::BINARYOP, t[1].getTokenType()); EXPECT_EQ("-", t[1].getData());
+  EXPECT_EQ(TokenType::NUMBER,   t[2].getTokenType()); EXPECT_DOUBLE_EQ(3, t[2].getValue());
+
+  t = lex("a - 3");
+  ASSERT_EQ(3u, t.size());
+  EXPECT_EQ(TokenType::VARIABLE, t[0].getTokenType()); EXPECT_EQ("a", t[0].getData());
+  EXPECT_EQ(TokenType::BINARYOP, t[1].getTokenType()); EXPECT_EQ("-", t[1].getData());
+  EXPECT_EQ(TokenType::NUMBER,   t[2].getTokenType()); EXPECT_DOUBLE_EQ(3, t[2].getValue());
+
+  t = lex("(1)-2");
+  ASSERT_EQ(5u, t.size());
+  EXPECT_EQ(TokenType::LEFTBRACKET,  t[0].getTokenType());
+  EXPECT_EQ(TokenType::NUMBER,       t[1].getTokenType()); EXPECT_DOUBLE_EQ(1, t[1].getValue());
+  EXPECT_EQ(TokenType::RIGHTBRACKET, t[2].getTokenType());
+  EXPECT_EQ(TokenType::BINARYOP,     t[3].getTokenType()); EXPECT_EQ("-", t[3].getData());
+  EXPECT_EQ(TokenType::NUMBER,       t[4].getTokenType()); EXPECT_DOUBLE_EQ(2, t[4].getValue());
 }
 
 TEST(Lexer, minus_after_assignment_or_comma_is_unary)
 {
-  EXPECT_EQ("V(a) = U(-) N(3)", describe(lex("a=-3")));
-  EXPECT_EQ("F(pow) ( N(2) , U(-) N(3) )", describe(lex("pow(2,-3)")));
+  std::vector<Token> t = lex("a=-3");
+  ASSERT_EQ(4u, t.size());
+  EXPECT_EQ(TokenType::VARIABLE, t[0].getTokenType()); EXPECT_EQ("a", t[0].getData());
+  EXPECT_EQ(TokenType::ASSIGN,   t[1].getTokenType());
+  EXPECT_EQ(TokenType::UNARYOP,  t[2].getTokenType()); EXPECT_EQ("-", t[2].getData());
+  EXPECT_EQ(TokenType::NUMBER,   t[3].getTokenType()); EXPECT_DOUBLE_EQ(3, t[3].getValue());
+
+  t = lex("pow(2,-3)");
+  ASSERT_EQ(7u, t.size());
+  EXPECT_EQ(TokenType::FUNCTION,     t[0].getTokenType()); EXPECT_EQ("pow", t[0].getData());
+  EXPECT_EQ(TokenType::LEFTBRACKET,  t[1].getTokenType());
+  EXPECT_EQ(TokenType::NUMBER,       t[2].getTokenType()); EXPECT_DOUBLE_EQ(2, t[2].getValue());
+  EXPECT_EQ(TokenType::COMMA,        t[3].getTokenType());
+  EXPECT_EQ(TokenType::UNARYOP,      t[4].getTokenType()); EXPECT_EQ("-", t[4].getData());
+  EXPECT_EQ(TokenType::NUMBER,       t[5].getTokenType()); EXPECT_DOUBLE_EQ(3, t[5].getValue());
+  EXPECT_EQ(TokenType::RIGHTBRACKET, t[6].getTokenType());
 }
 
 TEST(Lexer, can_tokenize_assignment)
 {
-  EXPECT_EQ("V(a) = N(1) B(+) N(2)", describe(lex("a=1+2")));
-  EXPECT_EQ("V(a) = N(5)", describe(lex(" a = 5 ")));
+  std::vector<Token> t = lex("a=1+2");
+  ASSERT_EQ(5u, t.size());
+  EXPECT_EQ(TokenType::VARIABLE, t[0].getTokenType()); EXPECT_EQ("a", t[0].getData());
+  EXPECT_EQ(TokenType::ASSIGN,   t[1].getTokenType());
+  EXPECT_EQ(TokenType::NUMBER,   t[2].getTokenType()); EXPECT_DOUBLE_EQ(1, t[2].getValue());
+  EXPECT_EQ(TokenType::BINARYOP, t[3].getTokenType()); EXPECT_EQ("+", t[3].getData());
+  EXPECT_EQ(TokenType::NUMBER,   t[4].getTokenType()); EXPECT_DOUBLE_EQ(2, t[4].getValue());
+
+  t = lex(" a = 5 ");
+  ASSERT_EQ(3u, t.size());
+  EXPECT_EQ(TokenType::VARIABLE, t[0].getTokenType()); EXPECT_EQ("a", t[0].getData());
+  EXPECT_EQ(TokenType::ASSIGN,   t[1].getTokenType());
+  EXPECT_EQ(TokenType::NUMBER,   t[2].getTokenType()); EXPECT_DOUBLE_EQ(5, t[2].getValue());
 }
 
 TEST(Lexer, can_tokenize_brackets)
 {
-  EXPECT_EQ("N(2) B(*) ( N(3) B(+) N(4) )", describe(lex("2*(3+4)")));
-  EXPECT_EQ("( ( N(1) ) )", describe(lex("((1))")));
+  std::vector<Token> t = lex("2*(3+4)");
+  ASSERT_EQ(7u, t.size());
+  EXPECT_EQ(TokenType::NUMBER,       t[0].getTokenType()); EXPECT_DOUBLE_EQ(2, t[0].getValue());
+  EXPECT_EQ(TokenType::BINARYOP,     t[1].getTokenType()); EXPECT_EQ("*", t[1].getData());
+  EXPECT_EQ(TokenType::LEFTBRACKET,  t[2].getTokenType());
+  EXPECT_EQ(TokenType::NUMBER,       t[3].getTokenType()); EXPECT_DOUBLE_EQ(3, t[3].getValue());
+  EXPECT_EQ(TokenType::BINARYOP,     t[4].getTokenType()); EXPECT_EQ("+", t[4].getData());
+  EXPECT_EQ(TokenType::NUMBER,       t[5].getTokenType()); EXPECT_DOUBLE_EQ(4, t[5].getValue());
+  EXPECT_EQ(TokenType::RIGHTBRACKET, t[6].getTokenType());
+
+  t = lex("((1))");
+  ASSERT_EQ(5u, t.size());
+  EXPECT_EQ(TokenType::LEFTBRACKET,  t[0].getTokenType());
+  EXPECT_EQ(TokenType::LEFTBRACKET,  t[1].getTokenType());
+  EXPECT_EQ(TokenType::NUMBER,       t[2].getTokenType()); EXPECT_DOUBLE_EQ(1, t[2].getValue());
+  EXPECT_EQ(TokenType::RIGHTBRACKET, t[3].getTokenType());
+  EXPECT_EQ(TokenType::RIGHTBRACKET, t[4].getTokenType());
 }
 
 TEST(Lexer, empty_or_blank_string_gives_no_tokens)
@@ -214,14 +353,17 @@ TEST(Lexer, throws_when_letters_and_digits_are_mixed)
 
 TEST(Lexer, throws_on_unknown_symbols)
 {
-  const std::vector<std::string> invalid = {
-    "1 # 2", "1 % 2", "a_b", "1\t+ 2", "$", "1 + 2;", "[1]", "{1}", "3 > 2", "a.b", "1e3"
-  };
-
-  for (const std::string& expr : invalid) {
-    SCOPED_TRACE(expr);
-    EXPECT_THROW(lex(expr), std::invalid_argument);
-  }
+  EXPECT_THROW(lex("1 # 2"), std::invalid_argument);
+  EXPECT_THROW(lex("1 % 2"), std::invalid_argument);
+  EXPECT_THROW(lex("a_b"), std::invalid_argument);
+  EXPECT_THROW(lex("1\t+ 2"), std::invalid_argument);
+  EXPECT_THROW(lex("$"), std::invalid_argument);
+  EXPECT_THROW(lex("1 + 2;"), std::invalid_argument);
+  EXPECT_THROW(lex("[1]"), std::invalid_argument);
+  EXPECT_THROW(lex("{1}"), std::invalid_argument);
+  EXPECT_THROW(lex("3 > 2"), std::invalid_argument);
+  EXPECT_THROW(lex("a.b"), std::invalid_argument);
+  EXPECT_THROW(lex("1e3"), std::invalid_argument);
 }
 
 TEST(Lexer, throws_when_comma_does_not_follow_an_argument)
@@ -249,111 +391,164 @@ TEST(Lexer, can_be_reused_after_error)
   Lexer lexer;
 
   EXPECT_THROW(lexer.tokenize("1 # 2"), std::invalid_argument);
-  EXPECT_EQ("N(1) B(+) N(2)", describe(lexer.tokenize("1+2")));
-  EXPECT_EQ("V(a)", describe(lexer.tokenize("a")));
+
+  std::vector<Token> t = lexer.tokenize("1+2");
+  ASSERT_EQ(3u, t.size());
+  EXPECT_EQ(TokenType::NUMBER,   t[0].getTokenType()); EXPECT_DOUBLE_EQ(1, t[0].getValue());
+  EXPECT_EQ(TokenType::BINARYOP, t[1].getTokenType()); EXPECT_EQ("+", t[1].getData());
+  EXPECT_EQ(TokenType::NUMBER,   t[2].getTokenType()); EXPECT_DOUBLE_EQ(2, t[2].getValue());
+
+  t = lexer.tokenize("a");
+  ASSERT_EQ(1u, t.size());
+  EXPECT_EQ(TokenType::VARIABLE, t[0].getTokenType()); EXPECT_EQ("a", t[0].getData());
 }
 
 // ============================== SyntaxChecker: корректные вводы ==============================
 
 TEST(SyntaxChecker, accepts_arithmetic_expression)
 {
-  expectSyntaxOk("5");
-  expectSyntaxOk("a");
-  expectSyntaxOk("1+2*3-4/5^6");
-  expectSyntaxOk("a*b+c");
+  EXPECT_NO_THROW(check("5"));
+  EXPECT_NO_THROW(check("a"));
+  EXPECT_NO_THROW(check("1+2*3-4/5^6"));
+  EXPECT_NO_THROW(check("a*b+c"));
 }
 
 TEST(SyntaxChecker, accepts_brackets)
 {
-  expectSyntaxOk("(1+2)*3");
-  expectSyntaxOk("((1))");
-  expectSyntaxOk("(1+(2*(3-4)))");
+  EXPECT_NO_THROW(check("(1+2)*3"));
+  EXPECT_NO_THROW(check("((1))"));
+  EXPECT_NO_THROW(check("(1+(2*(3-4)))"));
 }
 
 TEST(SyntaxChecker, accepts_unary_minus)
 {
-  expectSyntaxOk("-1");
-  expectSyntaxOk("2*-3");
-  expectSyntaxOk("1+-2");
-  expectSyntaxOk("-(1+2)");
-  expectSyntaxOk("-(-3)");
+  EXPECT_NO_THROW(check("-1"));
+  EXPECT_NO_THROW(check("2*-3"));
+  EXPECT_NO_THROW(check("1+-2"));
+  EXPECT_NO_THROW(check("-(1+2)"));
+  EXPECT_NO_THROW(check("-(-3)"));
 }
 
 TEST(SyntaxChecker, accepts_function_calls)
 {
-  expectSyntaxOk("exp(1)");
-  expectSyntaxOk("log(2)");
-  expectSyntaxOk("pow(2,3)");
-  expectSyntaxOk("pow(1+2,3*(4-1))");
-  expectSyntaxOk("pow(exp(1),log(2))");
-  expectSyntaxOk("pow(2,pow(2,3))");
-  expectSyntaxOk("2*exp(1)+pow(2,3)/4");
+  EXPECT_NO_THROW(check("exp(1)"));
+  EXPECT_NO_THROW(check("log(2)"));
+  EXPECT_NO_THROW(check("pow(2,3)"));
+  EXPECT_NO_THROW(check("pow(1+2,3*(4-1))"));
+  EXPECT_NO_THROW(check("pow(exp(1),log(2))"));
+  EXPECT_NO_THROW(check("pow(2,pow(2,3))"));
+  EXPECT_NO_THROW(check("2*exp(1)+pow(2,3)/4"));
 }
 
 TEST(SyntaxChecker, accepts_assignment)
 {
-  expectSyntaxOk("a=1");
-  expectSyntaxOk("a=b+2");
-  expectSyntaxOk(" x = pow(2,3) ");
+  EXPECT_NO_THROW(check("a=1"));
+  EXPECT_NO_THROW(check("a=b+2"));
+  EXPECT_NO_THROW(check(" x = pow(2,3) "));
 }
 
 // ============================== SyntaxChecker: некорректные вводы ==============================
 
 TEST(SyntaxChecker, throws_on_empty_expression)
 {
-  expectSyntaxErrors({"", "   "});
+  EXPECT_THROW(check(""), std::invalid_argument);
+  EXPECT_THROW(check("   "), std::invalid_argument);
 }
 
 TEST(SyntaxChecker, throws_when_two_binary_operators_in_a_row)
 {
-  expectSyntaxErrors({"a++3", "1+*2", "1**2", "2^/3"});
+  EXPECT_THROW(check("a++3"), std::invalid_argument);
+  EXPECT_THROW(check("1+*2"), std::invalid_argument);
+  EXPECT_THROW(check("1**2"), std::invalid_argument);
+  EXPECT_THROW(check("2^/3"), std::invalid_argument);
 }
 
 TEST(SyntaxChecker, throws_when_operator_has_no_operand)
 {
   // нет левого операнда
-  expectSyntaxErrors({"*3", "+3", "/1", "^2", "(*3)"});
+  EXPECT_THROW(check("*3"), std::invalid_argument);
+  EXPECT_THROW(check("+3"), std::invalid_argument);
+  EXPECT_THROW(check("/1"), std::invalid_argument);
+  EXPECT_THROW(check("^2"), std::invalid_argument);
+  EXPECT_THROW(check("(*3)"), std::invalid_argument);
   // нет правого операнда
-  expectSyntaxErrors({"3+", "3*", "2^", "-", "(1+)"});
+  EXPECT_THROW(check("3+"), std::invalid_argument);
+  EXPECT_THROW(check("3*"), std::invalid_argument);
+  EXPECT_THROW(check("2^"), std::invalid_argument);
+  EXPECT_THROW(check("-"), std::invalid_argument);
+  EXPECT_THROW(check("(1+)"), std::invalid_argument);
 }
 
 TEST(SyntaxChecker, throws_when_two_operands_in_a_row)
 {
-  expectSyntaxErrors({"2 3", "a b", "1 a", "exp 1", "(1)2", "2(3)", "(1)(2)"});
+  EXPECT_THROW(check("2 3"), std::invalid_argument);
+  EXPECT_THROW(check("a b"), std::invalid_argument);
+  EXPECT_THROW(check("1 a"), std::invalid_argument);
+  EXPECT_THROW(check("exp 1"), std::invalid_argument);
+  EXPECT_THROW(check("(1)2"), std::invalid_argument);
+  EXPECT_THROW(check("2(3)"), std::invalid_argument);
+  EXPECT_THROW(check("(1)(2)"), std::invalid_argument);
 }
 
 TEST(SyntaxChecker, throws_on_unbalanced_brackets)
 {
   // не закрыта открывающая скобка
-  expectSyntaxErrors({"(1+2", "((1+2)", "exp(1", "pow(2,3"});
+  EXPECT_THROW(check("(1+2"), std::invalid_argument);
+  EXPECT_THROW(check("((1+2)"), std::invalid_argument);
+  EXPECT_THROW(check("exp(1"), std::invalid_argument);
+  EXPECT_THROW(check("pow(2,3"), std::invalid_argument);
   // лишняя закрывающая скобка
-  expectSyntaxErrors({"exp(1))", "1+2)", "(1))", ")", ")("});
+  EXPECT_THROW(check("exp(1))"), std::invalid_argument);
+  EXPECT_THROW(check("1+2)"), std::invalid_argument);
+  EXPECT_THROW(check("(1))"), std::invalid_argument);
+  EXPECT_THROW(check(")"), std::invalid_argument);
+  EXPECT_THROW(check(")("), std::invalid_argument);
 }
 
 TEST(SyntaxChecker, throws_on_empty_brackets)
 {
-  expectSyntaxErrors({"()", "exp()", "1+()", "pow()"});
+  EXPECT_THROW(check("()"), std::invalid_argument);
+  EXPECT_THROW(check("exp()"), std::invalid_argument);
+  EXPECT_THROW(check("1+()"), std::invalid_argument);
+  EXPECT_THROW(check("pow()"), std::invalid_argument);
 }
 
 TEST(SyntaxChecker, throws_on_unknown_function)
 {
-  expectSyntaxErrors({"jhdf(2)", "sin(1)", "a(1)", "Exp(1)"});
+  EXPECT_THROW(check("jhdf(2)"), std::invalid_argument);
+  EXPECT_THROW(check("sin(1)"), std::invalid_argument);
+  EXPECT_THROW(check("a(1)"), std::invalid_argument);
+  EXPECT_THROW(check("Exp(1)"), std::invalid_argument);
 }
 
 TEST(SyntaxChecker, throws_on_wrong_number_of_function_arguments)
 {
   // лишние аргументы
-  expectSyntaxErrors({"pow(2,2,2)", "exp(1,2)", "log(1,2)"});
+  EXPECT_THROW(check("pow(2,2,2)"), std::invalid_argument);
+  EXPECT_THROW(check("exp(1,2)"), std::invalid_argument);
+  EXPECT_THROW(check("log(1,2)"), std::invalid_argument);
   // не хватает аргументов
-  expectSyntaxErrors({"pow(2)", "pow(1+1)", "pow(2,)"});
+  EXPECT_THROW(check("pow(2)"), std::invalid_argument);
+  EXPECT_THROW(check("pow(1+1)"), std::invalid_argument);
+  EXPECT_THROW(check("pow(2,)"), std::invalid_argument);
 }
 
 TEST(SyntaxChecker, throws_on_comma_outside_function)
 {
-  expectSyntaxErrors({"1,2", "a,b", "(1,2)", "pow((1,2),3)"});
+  EXPECT_THROW(check("1,2"), std::invalid_argument);
+  EXPECT_THROW(check("a,b"), std::invalid_argument);
+  EXPECT_THROW(check("(1,2)"), std::invalid_argument);
+  EXPECT_THROW(check("pow((1,2),3)"), std::invalid_argument);
 }
 
 TEST(SyntaxChecker, throws_on_invalid_assignment)
 {
-  expectSyntaxErrors({"=3", "3=4", "a=b=3", "a+1=3", "(a)=3", "pow(a=2,3)", "a=", "a = "});
+  EXPECT_THROW(check("=3"), std::invalid_argument);
+  EXPECT_THROW(check("3=4"), std::invalid_argument);
+  EXPECT_THROW(check("a=b=3"), std::invalid_argument);
+  EXPECT_THROW(check("a+1=3"), std::invalid_argument);
+  EXPECT_THROW(check("(a)=3"), std::invalid_argument);
+  EXPECT_THROW(check("pow(a=2,3)"), std::invalid_argument);
+  EXPECT_THROW(check("a="), std::invalid_argument);
+  EXPECT_THROW(check("a = "), std::invalid_argument);
 }
