@@ -10,7 +10,7 @@
 #include "TStack.h"
 #include "pol_converter.h"
 
-class polCalculator {
+class PolCalculator {
 
     public:
     double calculate(const polForm& input, const std::map<std::string,double>& variables);

@@ -1,6 +1,6 @@
 #include "pol_converter.h"
 
-polForm polConverter::toPolForm(const std::vector<Token>& input) {
+polForm PolConverter::toPolForm(const std::vector<Token>& input) {
 
     TStack<Token> operators{};
     polForm result{};

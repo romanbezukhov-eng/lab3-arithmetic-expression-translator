@@ -28,7 +28,7 @@ namespace {
     }
 }
 
-double polCalculator::calculate(const polForm& input, const std::map<std::string,double>& variables) {
+double PolCalculator::calculate(const polForm& input, const std::map<std::string,double>& variables) {
 
     TStack<double> values;
     double result;

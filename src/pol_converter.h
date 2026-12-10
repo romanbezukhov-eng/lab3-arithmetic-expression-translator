@@ -31,8 +31,8 @@ struct polForm {
     }
 };
 
-class polConverter {
-
+class PolConverter {
+public:
    polForm toPolForm(const std::vector<Token>& input);
 
 };
