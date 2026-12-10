@@ -1,8 +1,18 @@
-//
-// Created by Безухов Роман on 11/12/26.
-//
-
 #ifndef LAB3_ARITHMETIC_EXPRESSION_TRANSLATOR_TRANSLATOR_H
 #define LAB3_ARITHMETIC_EXPRESSION_TRANSLATOR_TRANSLATOR_H
+#include <string>
+#include <map>
+#include "token.h"
+#include "lexer.h"
+#include "pol_converter.h"
+#include "pol_calculator.h"
+#include "syntax_checker.h"
+
+class Translator {
+    public:
+
+    double translate(const std::string& inputLine, std::map<std::string, double>& variables);
+
+};
 
 #endif //LAB3_ARITHMETIC_EXPRESSION_TRANSLATOR_TRANSLATOR_H
