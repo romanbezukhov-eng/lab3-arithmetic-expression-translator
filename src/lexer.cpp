@@ -104,7 +104,7 @@ std::vector<Token> Lexer::tokenize(const std::string& input) {
                         tokens.back().getTokenType() == TokenType::COMMA)) {
                     pushOperator(tokens, TokenType::UNARYOP, c, 2);
                     state = curState::START;
-         }
+                }
                 else if (c == '=') {
                     pushAssign(tokens);
                     state = curState::START;
@@ -259,9 +259,10 @@ std::vector<Token> Lexer::tokenize(const std::string& input) {
                     pushName(tokens, tmpString, false);
                     state = curState::START;
                 }
-                else if (std::isalpha(static_cast<unsigned char>(c))) {
-                    tmpString += c;
-                }
+                else if (std::isalpha(static_cast<unsigned char>(c)) ||
+                            (c >= '0' && c <= '9')) {
+                    tmpString += c;        // цифры внутри имени допустимы
+                    }
                 else if (c == ',') {
                     pushName(tokens, tmpString, false);
                     pushComma(tokens);

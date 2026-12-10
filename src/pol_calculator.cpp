@@ -1,4 +1,5 @@
 #include "pol_calculator.h"
+#include <cmath>
 
 namespace {
     /* int numberOfArguments(Token& t) {
@@ -25,6 +26,16 @@ namespace {
         double v = values.top();
         values.pop();
         return v;
+    }
+
+    double checkResult(double value) {
+        if (std::isnan(value)) {
+            throw std::runtime_error("Результат не является действительным числом");
+        }
+        if (std::isinf(value)) {
+            throw std::runtime_error("Переполнение: результат слишком велик");
+        }
+        return value;
     }
 }
 
@@ -93,8 +104,7 @@ double PolCalculator::calculate(const polForm& input, const std::map<std::string
                     double right = popAndCheck(values);
                     double left = popAndCheck(values);
 
-                    curRes = std::pow(left, right);
-                    values.push(curRes);
+                    values.push(checkResult(std::pow(left, right)));
                 }
                 else if (funcName == "log") {
                     double arg = popAndCheck(values);
@@ -108,6 +118,36 @@ double PolCalculator::calculate(const polForm& input, const std::map<std::string
 
                     curRes = std::exp(arg);
                     values.push(curRes);
+                }
+                else if (funcName == "log2") {
+                    double arg = popAndCheck(values);
+                    if (arg <= 0.0) {
+                        throw std::runtime_error("log2 от неположительного числа");
+                    }
+                    values.push(checkResult(std::log2(arg)));
+                }
+                else if (funcName == "sin") {
+                    double arg = popAndCheck(values);
+                    values.push(checkResult(std::sin(arg)));
+                }
+                else if (funcName == "cos") {
+                    double arg = popAndCheck(values);
+                    values.push(checkResult(std::cos(arg)));
+                }
+                else if (funcName == "tan") {
+                    double arg = popAndCheck(values);
+                    values.push(checkResult(std::tan(arg)));
+                }
+                else if (funcName == "sqrt") {
+                    double arg = popAndCheck(values);
+                    if (arg < 0.0) {
+                        throw std::runtime_error("sqrt от отрицательного числа");
+                    }
+                    values.push(checkResult(std::sqrt(arg)));
+                }
+                else if (funcName == "abs") {
+                    double arg = popAndCheck(values);
+                    values.push(std::fabs(arg));
                 }
                 else {
                     throw std::runtime_error("Неизвестная функция: " + funcName);

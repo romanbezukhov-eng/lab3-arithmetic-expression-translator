@@ -14,9 +14,11 @@ namespace {
     };
 
     int argCount(const std::string& name) {
-        if (name == "exp" || name == "log") {
+        if (name == "exp" || name == "log" || name == "log2" ||
+            name == "sin" || name == "cos" || name == "tan" ||
+            name == "sqrt" || name == "abs") {
             return 1;
-        }
+            }
         if (name == "pow") {
             return 2;
         }
@@ -46,7 +48,9 @@ void SyntaxChecker::syntaxCheck(const std::vector<Token>& input) {
 
             case TokenType::BINARYOP:
                 if (state != synState::EXPECT_OPERATOR) {
-                    throw std::invalid_argument("Ожидался операнд, пришёл оператор");
+                    throw std::invalid_argument(
+                        "Оператор '" + t.getData() + "' стоит там, где нужен операнд (токен " +
+                        std::to_string(i + 1) + ")");
                 }
                 state = synState::EXPECT_OPERAND;
                 break;
