@@ -1,6 +1,6 @@
 #ifndef LAB3_ARITHMETIC_EXPRESSION_TRANSLATOR_SYNTAX_CHECKER_H
 #define LAB3_ARITHMETIC_EXPRESSION_TRANSLATOR_SYNTAX_CHECKER_H
-#include "Token.h"
+#include "token.h"
 
 class SyntaxChecker {
     public:
