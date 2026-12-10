@@ -1,8 +1,10 @@
-//
-// Created by Безухов Роман on 11/12/26.
-//
-
 #ifndef LAB3_ARITHMETIC_EXPRESSION_TRANSLATOR_SYNTAX_CHECKER_H
 #define LAB3_ARITHMETIC_EXPRESSION_TRANSLATOR_SYNTAX_CHECKER_H
+#include "Token.h"
+
+class SyntaxChecker {
+    public:
+    void syntaxCheck(const std::vector<Token>& input);
+};
 
 #endif //LAB3_ARITHMETIC_EXPRESSION_TRANSLATOR_SYNTAX_CHECKER_H
