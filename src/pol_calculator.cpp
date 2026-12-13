@@ -83,7 +83,7 @@ double PolCalculator::calculate(const polForm& input, const std::map<std::string
                     default: throw std::invalid_argument("Неизвестный оператор");
                 }
 
-                values.push(curRes);
+                values.push(checkResult(curRes));
                 break;
             }
 
@@ -117,7 +117,7 @@ double PolCalculator::calculate(const polForm& input, const std::map<std::string
                     double arg = popAndCheck(values);
 
                     curRes = std::exp(arg);
-                    values.push(curRes);
+                    curRes = checkResult(std::exp(arg));
                 }
                 else if (funcName == "log2") {
                     double arg = popAndCheck(values);
@@ -162,7 +162,7 @@ double PolCalculator::calculate(const polForm& input, const std::map<std::string
     if (values.empty()) {
         throw std::runtime_error("Пустое выражение");
     }
-    result = popAndCheck(values);
+    result = checkResult(popAndCheck(values));
     if (!values.empty()) {
         throw std::runtime_error("Лишние операнды");
     }
