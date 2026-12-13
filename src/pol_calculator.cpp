@@ -115,9 +115,7 @@ double PolCalculator::calculate(const polForm& input, const std::map<std::string
                 }
                 else if (funcName == "exp") {
                     double arg = popAndCheck(values);
-
-                    curRes = std::exp(arg);
-                    curRes = checkResult(std::exp(arg));
+                    values.push(checkResult(std::exp(arg)));
                 }
                 else if (funcName == "log2") {
                     double arg = popAndCheck(values);
